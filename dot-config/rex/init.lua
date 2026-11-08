@@ -30,6 +30,10 @@ end
 
 -- tmux's #{pane_current_path}: the foreground process's directory, falling
 -- back to the directory the shell reported with OSC 7.
+--
+-- Not redundant: the app's built-in actions (cmd+t, cmd+d, New Floating Pane)
+-- inherit the focused pane's directory, but blocks created through the server
+-- API (new_split, new_layer, new_window) start in $HOME unless given a cwd.
 local function pane_cwd(block_id)
   if block_id == nil then return nil end
   local proc = rex.block.call(TERMINAL, "process", { block_id = block_id })
