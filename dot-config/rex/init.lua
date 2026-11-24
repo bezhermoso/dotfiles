@@ -280,12 +280,16 @@ prefix("shift+e", "popup", { -- E: edit & reload configuration
   command = { "sh", "-c", 'nvim "${XDG_CONFIG_HOME:-$HOME/.config}/rex/init.lua" && rex config reload' },
 })
 prefix("shift+/", "client.palette.toggle") -- ?: list keys
+prefix("shift+;", "client.palette.toggle") -- : (default): command prompt
 
 -- Sessions
 prefix("ctrl+s", "session.switch")   -- C-s: session picker
 prefix("ctrl+p", "session.switch")   -- C-p: switch session from picker
 prefix("shift+c", "session.new")     -- C (tmux-sessionist): new session
-prefix("shift+s", "session.previous") -- S (tmux-sessionist): last session
+-- s: cycle sessions without the picker (repeatable). Replaces tmux's
+-- s = cycle panes; tmux-sessionist's S (last session) isn't mirrored, since
+-- Rex can't tell which session was last.
+prefix("s", "session.next", nil, R)
 prefix("shift+q", "session.close")   -- Q: kill session
 prefix("shift+4", "session.rename")  -- $ (default): rename session
 prefix("shift+9", "session.previous") -- ( (default)
@@ -301,9 +305,9 @@ prefix("ctrl+w", "client.mode.enter", { name = "swap-tab" }) -- C-w: swap withâ€
 for i = 1, 9 do
   prefix(tostring(i), "client.tab.goto", { index = i }) -- base-index 1
 end
+prefix("'", "pane.go_to")               -- ' (default): select window by index
 
 -- Panes
-prefix("s", "pane.focus_next", nil, R)
 prefix("h", "pane.focus", { direction = "left" })
 prefix("j", "pane.focus", { direction = "down" })
 prefix("k", "pane.focus", { direction = "up" })
@@ -318,6 +322,8 @@ prefix("shift+]", "pane_swap", {})      -- } (default)
 prefix("shift+[", "pane_swap", { previous = true }) -- { (default)
 prefix("shift+v", "scrollback_to_nvim") -- V
 prefix("pageup", "client.scroll.page_up") -- PageUp (default): copy-mode -u
+prefix("]", "pane.paste")               -- ] (default): paste-buffer (clipboard here)
+prefix("space", "pane.balance")         -- Space: balance splits (tmux: next-layout)
 prefix("w", "pane.go_to")               -- w (default): choose-tree
 prefix("f", "pane.go_to")               -- f (default): find-window
 prefix("shift+f", "pane.go_to")         -- F (tmux-fzf)
@@ -328,15 +334,27 @@ prefix("\\", "pane.split", { direction = "right" })
 prefix("-", "pane.split", { direction = "down" })
 prefix("shift+\\", "split_here", { direction = "right", full = true, size = 0.33 }) -- |
 prefix("shift+-", "split_here", { direction = "down", full = true, size = 0.33 })   -- _
+prefix("shift+8", "pane.split.auto")    -- * (default): new-pane
 
--- Resize: H/J/K/L in small steps, C-h/j/k/l in larger ones (percent of the
--- split, since Rex has no cell-based resize).
+-- Resize: H/J/K/L and C-arrows in small steps, C-h/j/k/l and M-arrows in
+-- larger ones (percent of the split, since Rex has no cell-based resize).
 local resize = {
   h = "left", j = "down", k = "up", l = "right",
 }
+local small, large = {}, {}
 for key, dir in pairs(resize) do
-  prefix("shift+" .. key, "pane.resize", { direction = dir, amount = 2 }, R)
-  prefix("ctrl+" .. key, "pane.resize", { direction = dir, amount = 10 }, R)
+  small["shift+" .. key] = dir
+  large["ctrl+" .. key] = dir
+end
+for _, dir in pairs(resize) do
+  small["ctrl+" .. dir] = dir -- C-arrows (default)
+  large["alt+" .. dir] = dir  -- M-arrows (default)
+end
+for key, dir in pairs(small) do
+  prefix(key, "pane.resize", { direction = dir, amount = 2 }, R)
+end
+for key, dir in pairs(large) do
+  prefix(key, "pane.resize", { direction = dir, amount = 10 }, R)
 end
 
 -- Popups (Rex floating panes)
@@ -349,17 +367,20 @@ prefix("ctrl+f", "pane.float")                    -- float / dock the pane
 prefix("u", "pane.minimize_all_floating")         -- hide / show floats
 
 --------------------------------------------------------------------------------
--- Repeat mode for tmux's `bind -r` keys (s, o, p, /, H/J/K/L, C-h/j/k/l)
+-- Repeat mode for tmux's `bind -r` keys (s, o, p, /, H/J/K/L, C-h/j/k/l,
+-- C-arrows, M-arrows)
 --------------------------------------------------------------------------------
 
 rex.mode("repeat", { exclusive = true })
-rex.bind("repeat/s", "pane.focus_next")
+rex.bind("repeat/s", "session.next")
 rex.bind("repeat/p", "client.tab.next")
 rex.bind("repeat/o", "client.tab.previous")
 rex.bind("repeat//", "pane_swap", {})
-for key, dir in pairs(resize) do
-  rex.bind("repeat/shift+" .. key, "pane.resize", { direction = dir, amount = 2 })
-  rex.bind("repeat/ctrl+" .. key, "pane.resize", { direction = dir, amount = 10 })
+for key, dir in pairs(small) do
+  rex.bind("repeat/" .. key, "pane.resize", { direction = dir, amount = 2 })
+end
+for key, dir in pairs(large) do
+  rex.bind("repeat/" .. key, "pane.resize", { direction = dir, amount = 10 })
 end
 rex.bind("repeat/enter", "client.mode.exit")
 rex.bind("repeat/q", "client.mode.exit")
