@@ -1,5 +1,5 @@
 cffi==1.15.1
-docutils==0.20.1
+docutils==0.23.1
 gpg==1.21.0
 pycparser==2.21
 Pygments @ file:///private/tmp/pygments-20230630-5530-1s8evfm/Pygments-2.15.1
